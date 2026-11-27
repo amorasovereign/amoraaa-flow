@@ -1,8 +1,9 @@
 const { Router } = require("express");
 const { Op } = require("sequelize");
-const { Servico, Cliente, Agendamento, Cupom, Profissional, ProfissionalServico, Bloqueio } = require("../models");
+const { Servico, Cliente, Agendamento, Cupom, Profissional, ProfissionalServico, Bloqueio, Assinatura } = require("../models");
 const A = require("../utils/agenda");
 const AG = require("../utils/agendamentos");
+const S = require("../utils/assinaturas");
 const { autenticar, somenteAdmin, escopoNegocio, permitir } = require("../middlewares/auth");
 const authRoutes = require("./auth");
 const adminRoutes = require("./admin");
@@ -40,7 +41,7 @@ router.get("/negocio", tratar(async (req, res) => res.json(req.negocio)));
 router.put("/negocio", gestao, tratar(async (req, res) => {
   const b = req.body || {};
   const d = {};
-  ["nome", "horarios", "passoMin", "descontosQuantidade", "descontoMaxAgente", "antecedenciaCancelamentoHoras", "nomeAtendente", "clienteEscolheProfissional", "observacoesAgente", "avisarClienteMudancas"].forEach((k) => {
+  ["nome", "horarios", "passoMin", "descontosQuantidade", "descontoMaxAgente", "antecedenciaCancelamentoHoras", "nomeAtendente", "clienteEscolheProfissional", "observacoesAgente", "avisarClienteMudancas", "usaAssinaturas"].forEach((k) => {
     if (b[k] !== undefined) d[k] = b[k];
   });
   if (b.telefoneDono !== undefined) d.telefoneDono = A.somenteDigitos(b.telefoneDono) || null;
@@ -196,6 +197,79 @@ router.get("/clientes", recepcao, tratar(async (req, res) => {
   res.json(await Cliente.findAll({ where, order: [["nome", "ASC"]], limit: 50 }));
 }));
 
+// ----------------------------- Assinaturas ---------------------------
+// Clientes que já pagam um plano: serviços ilimitados ou com quantidade no mês.
+const comCliente = { include: [{ model: Cliente, attributes: ["id", "nome", "telefone"] }] };
+const comSaldo = async (req, ass, data) => ({ ...ass.toJSON(), saldo: await S.saldo(nid(req), ass, data) });
+
+router.get("/assinaturas", recepcao, tratar(async (req, res) => {
+  const where = { negocioId: nid(req) };
+  if (req.query.ativas === "true") where.ativa = true;
+  const lista = await Assinatura.findAll({ where, ...comCliente, order: [["ativa", "DESC"], [Cliente, "nome", "ASC"]] });
+  res.json(await Promise.all(lista.map((a) => comSaldo(req, a))));
+}));
+
+// Assinatura do cliente pelo telefone (usada no cadastro de agendamento)
+router.get("/assinaturas/cliente", recepcao, tratar(async (req, res) => {
+  if (!req.negocio.usaAssinaturas) return res.json(null);
+  const ass = await S.doCliente(nid(req), { telefone: req.query.telefone });
+  const data = A.normalizarData(req.query.data) || A.hojeISO();
+  if (!ass) return res.json(null);
+  res.json({ ...(await comSaldo(req, ass, data)), vigente: S.vigente(ass, data) });
+}));
+
+async function dadosAssinatura(req, existente) {
+  const b = req.body || {};
+  const d = {};
+  if (b.plano !== undefined) d.plano = String(b.plano || "").trim() || null;
+  if (b.observacoes !== undefined) d.observacoes = String(b.observacoes || "").trim() || null;
+  if (b.ativa !== undefined) d.ativa = !!b.ativa;
+  if (b.inicio !== undefined) d.inicio = A.normalizarData(b.inicio) || null;
+  if (b.fim !== undefined) d.fim = A.normalizarData(b.fim) || null;
+  const inicio = d.inicio !== undefined ? d.inicio : existente?.inicio;
+  const fim = d.fim !== undefined ? d.fim : existente?.fim;
+  if (inicio && fim && fim < inicio) throw new AG.ErroAgenda("A data de fim é anterior à de início.");
+  if (b.itens !== undefined || !existente) {
+    const r = await S.limparItens(nid(req), b.itens);
+    if (r.erro) throw new AG.ErroAgenda(r.erro);
+    d.itens = r.itens;
+  }
+  // Cliente: escolhido da lista, ou nome + telefone (cria se não existir)
+  if (!existente || b.clienteId !== undefined || b.telefone !== undefined) {
+    let cliente = null;
+    if (b.clienteId) cliente = await Cliente.findOne({ where: { id: b.clienteId, negocioId: nid(req) } });
+    else if (A.somenteDigitos(b.telefone)) {
+      if (!String(b.nome || "").trim()) throw new AG.ErroAgenda("Informe o nome do cliente.");
+      cliente = await AG.garantirCliente(nid(req), String(b.nome).trim(), b.telefone);
+    }
+    if (!cliente) throw new AG.ErroAgenda("Informe o cliente (nome e telefone).");
+    d.clienteId = cliente.id;
+  }
+  const clienteId = d.clienteId ?? existente?.clienteId;
+  const ativa = d.ativa ?? existente?.ativa ?? true;
+  if (ativa) {
+    const outra = await Assinatura.findOne({ where: { negocioId: nid(req), clienteId, ativa: true, ...(existente ? { id: { [Op.ne]: existente.id } } : {}) } });
+    if (outra) throw new AG.ErroAgenda("Este cliente já tem uma assinatura ativa. Edite a que existe ou desative-a antes.");
+  }
+  return d;
+}
+
+router.post("/assinaturas", recepcao, tratar(async (req, res) => {
+  const d = await dadosAssinatura(req);
+  const ass = await Assinatura.create({ ...d, negocioId: nid(req), inicio: d.inicio ?? A.hojeISO() });
+  res.status(201).json(await comSaldo(req, await Assinatura.findByPk(ass.id, comCliente)));
+}));
+router.put("/assinaturas/:id", recepcao, tratar(async (req, res) => {
+  const ass = await Assinatura.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!ass) return res.status(404).json({ error: "Assinatura não encontrada." });
+  await ass.update(await dadosAssinatura(req, ass));
+  res.json(await comSaldo(req, await Assinatura.findByPk(ass.id, comCliente)));
+}));
+router.delete("/assinaturas/:id", recepcao, tratar(async (req, res) => {
+  await Assinatura.destroy({ where: { id: req.params.id, negocioId: nid(req) } });
+  res.json({ ok: true });
+}));
+
 // ---------------------------- Agendamentos --------------------------
 router.get("/agendamentos", tratar(async (req, res) => {
   const where = { negocioId: nid(req), ...filtroProfissional(req) };
@@ -248,7 +322,15 @@ router.post("/agenda/orcamento", tratar(async (req, res) => {
     const p = A.acharProfissional(await A.profissionaisDoNegocio(nid(req)), req.body.profissionalId);
     duracaoTotal = p ? A.duracaoPara(p, itens) || undefined : undefined;
   }
-  res.json(await A.calcularOrcamento(req.negocio, itens, { ...(req.body || {}), duracaoTotal }));
+  // Com telefone e data, já mostra o que a assinatura do cliente cobre
+  let coberto = { itens, cobertos: [], assinatura: null };
+  const data = A.normalizarData(req.body?.data);
+  if (req.body?.usarAssinatura !== false && data && req.body?.telefone) {
+    const cliente = await Cliente.findOne({ where: { negocioId: nid(req), telefone: { [Op.in]: A.variantesTelefone(req.body.telefone) } }, order: [["id", "ASC"]] });
+    if (cliente) coberto = await S.aplicar(req.negocio, cliente.id, itens, data, req.body?.ignorarId);
+  }
+  const orc = await A.calcularOrcamento(req.negocio, coberto.itens, { ...(req.body || {}), duracaoTotal });
+  res.json({ ...orc, assinatura: coberto.assinatura ? { plano: coberto.assinatura.plano, cobertos: coberto.cobertos } : null });
 }));
 
 // GET /agenda/disponibilidade?data=&servicos=1,2&profissionalId=&ignorarId=

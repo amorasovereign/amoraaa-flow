@@ -7,6 +7,7 @@ const { Op } = require("sequelize");
 const { Servico, Agendamento, Cliente, Cupom, Negocio } = require("../models");
 const A = require("../utils/agenda");
 const AG = require("../utils/agendamentos");
+const S = require("../utils/assinaturas");
 
 const router = Router();
 
@@ -72,7 +73,7 @@ const tratar = (fn) => async (req, res) => {
 };
 
 const resumoAgendamento = (a) =>
-  `#${a.id} · ${A.dataExtenso(a.data)} às ${a.inicio} (até ${a.fim}) com ${a.profissionalNome} · ${a.servicos.map((s) => s.nome).join(" + ")} · ${A.dinheiro(a.total)}${
+  `#${a.id} · ${A.dataExtenso(a.data)} às ${a.inicio} (até ${a.fim}) com ${a.profissionalNome} · ${a.servicos.map((s) => s.nome).join(" + ")} · ${A.valorTexto(a)}${
     Number(a.descontoValor) > 0 ? ` (desconto de ${A.dinheiro(a.descontoValor)}: ${a.descontoMotivo})` : ""
   } · ${a.status}`;
 
@@ -93,6 +94,7 @@ router.get("/info", tratar(async (req, res) => {
     antecedenciaCancelamentoHoras: n.antecedenciaCancelamentoHoras,
     clienteEscolheProfissional: n.clienteEscolheProfissional,
     observacoes: n.observacoesAgente || "",
+    temAssinaturas: !!n.usaAssinaturas,
     servicos: servicos.map((s) => ({
       id: s.id,
       nome: s.nome,
@@ -122,12 +124,19 @@ router.post("/orcamento", tratar(async (req, res) => {
     const p = A.acharProfissional(await A.profissionaisDoNegocio(req.negocio.id), req.body.profissional);
     if (p) duracaoTotal = A.duracaoPara(p, itens) || undefined;
   }
-  const o = await A.calcularOrcamento(req.negocio, itens, { ...(req.body || {}), duracaoTotal });
+  // Cliente assinante: o que a assinatura cobre no mês da data pedida
+  let coberto = { itens, cobertos: [] };
+  const tels = A.variantesTelefone(req.body?.telefone);
+  if (tels.length) {
+    const cliente = await Cliente.findOne({ where: { negocioId: req.negocio.id, telefone: { [Op.in]: tels } }, order: [["id", "ASC"]] });
+    if (cliente) coberto = await S.aplicar(req.negocio, cliente.id, itens, A.normalizarData(req.body?.data) || A.hojeISO());
+  }
+  const o = await A.calcularOrcamento(req.negocio, coberto.itens, { ...(req.body || {}), duracaoTotal });
   res.json({
     ok: !o.erroCupom,
     ...o,
     texto: [
-      ...o.itens.map((s) => `• ${s.nome}: ${A.dinheiro(s.preco)} (${s.duracaoMin} min)`),
+      ...o.itens.map((s) => `• ${s.nome}: ${s.assinatura ? "incluso na assinatura" : A.dinheiro(s.preco)} (${s.duracaoMin} min)`),
       `Tempo total: ${Math.floor(o.duracaoTotal / 60)}h${String(o.duracaoTotal % 60).padStart(2, "0")}`,
       `Subtotal: ${A.dinheiro(o.subtotal)}`,
       o.descontoValor > 0 ? `Desconto: -${A.dinheiro(o.descontoValor)} (${o.descontoMotivo})` : null,
@@ -193,18 +202,36 @@ router.post("/agendar", tratar(async (req, res) => {
 
 // Próximos agendamentos do cliente (pelo telefone do WhatsApp).
 router.get("/meus-agendamentos", tratar(async (req, res) => {
-  const tel = A.somenteDigitos(req.query.telefone);
+  const tels = A.variantesTelefone(req.query.telefone);
   const lista = await Agendamento.findAll({
-    where: { negocioId: req.negocio.id, telefone: tel, data: { [Op.gte]: A.hojeISO() }, status: { [Op.in]: ["agendado", "confirmado"] } },
+    where: { negocioId: req.negocio.id, telefone: { [Op.in]: tels }, data: { [Op.gte]: A.hojeISO() }, status: { [Op.in]: ["agendado", "confirmado"] } },
     order: [["data", "ASC"], ["inicio", "ASC"]],
   });
-  const cliente = await Cliente.findOne({ where: { negocioId: req.negocio.id, telefone: tel } });
+  const cliente = await Cliente.findOne({ where: { negocioId: req.negocio.id, telefone: { [Op.in]: tels } }, order: [["id", "ASC"]] });
   res.json({ ok: true, cliente: cliente ? { nome: cliente.nome } : null, agendamentos: lista.map((a) => ({ id: a.id, texto: resumoAgendamento(a) })) });
+}));
+
+// Assinatura do cliente: serviços do plano e quanto ainda tem no mês.
+router.get("/minha-assinatura", tratar(async (req, res) => {
+  if (!req.negocio.usaAssinaturas) return res.json({ ok: true, temAssinatura: false, mensagem: "Este negócio não trabalha com assinaturas." });
+  const ass = await S.doCliente(req.negocio.id, { telefone: req.query.telefone });
+  const data = A.normalizarData(req.query.data) || A.hojeISO();
+  if (!S.vigente(ass, data)) return res.json({ ok: true, temAssinatura: false, mensagem: "Este número não tem assinatura ativa." });
+  const linhas = await S.saldo(req.negocio.id, ass, data);
+  res.json({
+    ok: true,
+    temAssinatura: true,
+    plano: ass.plano,
+    validaAte: ass.fim ? A.dataBR(ass.fim) : null,
+    servicos: linhas,
+    texto: [`Assinatura${ass.plano ? ` ${ass.plano}` : ""} (${A.dataBR(S.primeiroDoMes(data)).slice(3)}):`, S.textoSaldo(linhas)].join("\n"),
+    dica: "Serviços da assinatura dentro do saldo saem sem custo no agendamento. Quando o saldo do mês acaba, o serviço é cobrado normalmente.",
+  });
 }));
 
 async function agendamentoDoCliente(negocio, telefone, id) {
   const ag = await Agendamento.findOne({ where: { id, negocioId: negocio.id } });
-  if (!ag || A.somenteDigitos(ag.telefone) !== A.somenteDigitos(telefone)) throw new AG.ErroAgenda("Não encontrei esse agendamento no seu número.");
+  if (!ag || !A.variantesTelefone(telefone).includes(A.somenteDigitos(ag.telefone))) throw new AG.ErroAgenda("Não encontrei esse agendamento no seu número.");
   if (["cancelado", "concluido", "faltou"].includes(ag.status)) throw new AG.ErroAgenda(`Esse agendamento já está ${ag.status}.`);
   return ag;
 }

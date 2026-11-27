@@ -51,6 +51,8 @@ const CAMINHOS = {
   ok: <path d="M20 6 9 17l-5-5" />,
   email: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="m3.5 6.5 8.5 7 8.5-7" /></>,
   cadeado: <><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M7.5 10.5V7a4.5 4.5 0 0 1 9 0v3.5" /></>,
+  assinatura: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19" /><path d="m8 15 2 2 4-4" /></>,
+  fechar: <path d="M6 6l12 12M18 6 6 18" />,
   olho: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>,
   olhoFechado: <><path d="M3.5 3.5 20.5 20.5" /><path d="M9.9 5.3A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a14.4 14.4 0 0 1-3.1 3.9M6.8 6.8C4 8.6 2 12 2 12s3.5 7 10 7a9.9 9.9 0 0 0 3.3-.6" /><path d="M9.5 9.8a3 3 0 0 0 4.2 4.2" /></>,
 };

@@ -6,6 +6,7 @@ const morgan = require("morgan");
 const { sequelize } = require("./models");
 const routes = require("./routes");
 const semear = require("./seed");
+const garantirColunas = require("./migracoes");
 
 const app = express();
 app.set("etag", false);
@@ -34,6 +35,7 @@ async function start() {
     await sequelize.authenticate();
     await sequelize.ready;
     await sequelize.sync(); // cria as tabelas que faltarem (Postgres)
+    await garantirColunas(); // sync não cria colunas novas em tabelas que já existem
     await semear();
     app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
   } catch (e) {

@@ -32,7 +32,7 @@ export default function AcoesAgendamento({ ag, onEditar, onAlterado, onErro, com
   const b = { ...s.linkBtn, fontSize: compacto ? 12 : 13 };
   const ativo = ag.status === "agendado" || ag.status === "confirmado";
   return (
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+    <div className="acoes-agendamento" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
       {podeAgendar && <button type="button" style={b} onClick={() => onEditar(ag)}>Editar</button>}
       {ag.status === "agendado" && <button type="button" style={b} onClick={() => mudarStatus("confirmado")}>Confirmar</button>}
       {ativo && <button type="button" style={{ ...b, color: "#6FD69A" }} onClick={() => mudarStatus("concluido")}>Concluir</button>}
@@ -73,7 +73,7 @@ function CancelarModal({ ag, onClose, onConfirmar }) {
         ) : (
           <p style={{ fontSize: 12.5, color: "#6E7482", marginTop: 12 }}>Sem telefone cadastrado: o cliente não será avisado.</p>
         )}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+        <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
           <button style={s.btnSecondary} onClick={onClose}>Voltar</button>
           <button style={{ ...s.btnDanger, background: "#F28B8B", color: "#13171D", borderColor: "#F28B8B" }} onClick={() => onConfirmar(motivo, avisar)}>Cancelar agendamento</button>
         </div>

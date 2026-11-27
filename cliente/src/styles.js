@@ -7,9 +7,9 @@ export const PRATA = "linear-gradient(135deg, #EAEDF1 0%, #8992A1 45%, #CBD1D8 7
 export const FONTE_MARCA = '"Unbounded", "Manrope", sans-serif';
 export const FONTE_DADO = '"JetBrains Mono", ui-monospace, monospace';
 
-export const page = { padding: "28px 24px 40px", maxWidth: 1240, margin: "0 auto" };
+export const page = { padding: "var(--page-pad, 28px 24px 40px)", maxWidth: 1240, margin: "0 auto" };
 export const headerRow = { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 20, flexWrap: "wrap" };
-export const title = { fontSize: 26, fontWeight: 600, margin: 0, letterSpacing: "0.01em", color: "#E7E9EC", fontFamily: FONTE_MARCA };
+export const title = { fontSize: "var(--title-size, 26px)", fontWeight: 600, margin: 0, letterSpacing: "0.01em", color: "#E7E9EC", fontFamily: FONTE_MARCA };
 export const subtitle = { fontSize: 14, color: "#9AA0AA", margin: "6px 0 0" };
 
 export const card = {
@@ -17,7 +17,7 @@ export const card = {
   borderRadius: 14,
   border: "1px solid #262B33",
   boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
-  padding: 20,
+  padding: "var(--card-pad, 20px)",
 };
 
 export const label = {
@@ -35,7 +35,7 @@ export const input = {
   padding: "10px 12px",
   borderRadius: 10,
   border: "1.5px solid #262B33",
-  fontSize: 14,
+  fontSize: "var(--input-font, 14px)", // 16px no celular: o iPhone não dá zoom ao tocar
   color: "#E7E9EC",
   backgroundColor: "#0D1014",
   outline: "none",
@@ -98,5 +98,6 @@ export const chip = (bg, cor) => ({
   whiteSpace: "nowrap",
 });
 
-export const overlay = { position: "fixed", inset: 0, background: "rgba(5,7,9,0.72)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 };
-export const modal = { width: "100%", maxWidth: 680, maxHeight: "92vh", overflowY: "auto", background: "#13171D", border: "1px solid #262B33", borderRadius: 16, boxShadow: "0 24px 60px rgba(0,0,0,0.55)", padding: 24 };
+export const overlay = { position: "fixed", inset: 0, background: "rgba(5,7,9,0.72)", zIndex: 1000, display: "flex", alignItems: "var(--overlay-align, center)", justifyContent: "center", padding: "var(--overlay-pad, 16px)" };
+// No celular o modal vira uma folha que sobe do rodapé (variáveis em index.css)
+export const modal = { width: "100%", maxWidth: 680, maxHeight: "var(--modal-max-h, 92vh)", overflowY: "auto", overscrollBehavior: "contain", background: "#13171D", border: "1px solid #262B33", borderRadius: "var(--modal-radius, 16px)", boxShadow: "0 24px 60px rgba(0,0,0,0.55)", padding: "var(--modal-pad, 24px)" };

@@ -96,8 +96,8 @@ export default function Usuarios() {
         </select>
       </div>
 
-      <div style={{ ...s.card, padding: 8, overflowX: "auto" }}>
-        <table style={s.table}>
+      <div className="envolve-tabela" style={{ ...s.card, padding: 8, overflowX: "auto" }}>
+        <table className="tabela-cartoes" style={s.table}>
           <thead>
             <tr>
               <th style={s.th}>Nome</th>
@@ -112,18 +112,18 @@ export default function Usuarios() {
           <tbody>
             {lista.map((u) => (
               <tr key={u.id}>
-                <td style={s.td}>
+                <td data-rotulo="Nome" style={s.td}>
                   <strong>{u.nome}</strong>
                   {u.Profissional && <div style={{ fontSize: 12, color: "#6E7482" }}>Profissional: {u.Profissional.nome}</div>}
                 </td>
-                <td style={s.td}>{u.email}</td>
-                <td style={s.td}>{PAPEIS[u.papel]}</td>
-                <td style={s.td}>{u.Negocio?.nome || (u.papel === "admin" ? "Todos" : "—")}</td>
-                <td style={s.td}>{u.ultimoAcesso ? new Date(u.ultimoAcesso).toLocaleString("pt-BR") : "nunca"}</td>
-                <td style={s.td}>
+                <td data-rotulo="E-mail" style={s.td}>{u.email}</td>
+                <td data-rotulo="Papel" style={s.td}>{PAPEIS[u.papel]}</td>
+                <td data-rotulo="Negócio" style={s.td}>{u.Negocio?.nome || (u.papel === "admin" ? "Todos" : "—")}</td>
+                <td data-rotulo="Último acesso" style={s.td}>{u.ultimoAcesso ? new Date(u.ultimoAcesso).toLocaleString("pt-BR") : "nunca"}</td>
+                <td data-rotulo="Status" style={s.td}>
                   <span style={u.ativo ? s.chip("#0F2A1A", "#6FD69A") : s.chip("#1C2027", "#9AA0AA")}>{u.ativo ? "Ativo" : "Bloqueado"}</span>
                 </td>
-                <td style={s.td}>
+                <td data-rotulo="Ações" style={s.td}>
                   <div style={{ display: "flex", gap: 12 }}>
                     <button style={s.linkBtn} onClick={() => setForm({ ...u, senha: "", negocioId: u.negocioId ? String(u.negocioId) : "", profissionalId: u.profissionalId ? String(u.profissionalId) : "" })}>Editar</button>
                     {u.id !== eu?.id && <button style={{ ...s.linkBtn, color: "#F28B8B" }} onClick={() => excluir(u)}>Excluir</button>}
@@ -188,7 +188,7 @@ export default function Usuarios() {
               <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} style={{ accentColor: s.OURO }} />
               Acesso ativo
             </label>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+            <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
               <button style={s.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>
               <button style={s.btnPrimary} onClick={salvar}>Salvar</button>
             </div>

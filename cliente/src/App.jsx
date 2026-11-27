@@ -8,6 +8,7 @@ import Financeiro from "./pages/Financeiro";
 import Servicos from "./pages/Servicos";
 import Profissionais from "./pages/Profissionais";
 import Configuracoes from "./pages/Configuracoes";
+import Assinantes from "./pages/Assinantes";
 import Negocios from "./pages/admin/Negocios";
 import Usuarios from "./pages/admin/Usuarios";
 
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/" element={precisaNegocio(<Agenda />)} />
         <Route path="/agendamentos" element={precisaNegocio(<Agendamentos />)} />
         <Route path="/financeiro" element={<Protegida quando={podeAgendar}>{precisaNegocio(<Financeiro />)}</Protegida>} />
+        <Route path="/assinantes" element={<Protegida quando={podeAgendar}>{precisaNegocio(<Assinantes />)}</Protegida>} />
         <Route path="/profissionais" element={<Protegida quando={podeGerir}>{precisaNegocio(<Profissionais />)}</Protegida>} />
         <Route path="/servicos" element={<Protegida quando={podeGerir}>{precisaNegocio(<Servicos />)}</Protegida>} />
         <Route path="/configuracoes" element={<Protegida quando={podeGerir}>{precisaNegocio(<Configuracoes />)}</Protegida>} />

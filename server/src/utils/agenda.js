@@ -14,6 +14,19 @@ const paraHora = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${St
 const arred = (n) => Math.round(Number(n || 0) * 100) / 100;
 const dinheiro = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const somenteDigitos = (v) => String(v ?? "").replace(/\D/g, "");
+// Telefones do Brasil guardados sempre com 55, como chegam do WhatsApp.
+// Quem digita na recepção costuma esquecer o 55; os dois jeitos são o mesmo número.
+function telefoneBR(v) {
+  const d = somenteDigitos(v);
+  return d.length === 10 || d.length === 11 ? `55${d}` : d;
+}
+function variantesTelefone(v) {
+  const d = somenteDigitos(v);
+  if (!d) return [];
+  const lista = new Set([d, telefoneBR(d)]);
+  if (d.startsWith("55") && (d.length === 12 || d.length === 13)) lista.add(d.slice(2));
+  return [...lista];
+}
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const sobrepoe = (a, b) => a[0] < b[1] && b[0] < a[1];
 
@@ -320,6 +333,14 @@ async function calcularOrcamento(negocio, itens, { cupom, descontoExtraPercentua
 
 // ------------------------------- Textos -------------------------------
 
+// Valor do atendimento para os textos: mostra o que a assinatura cobriu.
+function valorTexto(ag) {
+  const cobertos = (ag.servicos || []).filter((x) => x.assinatura);
+  if (!cobertos.length) return dinheiro(ag.total);
+  if (Number(ag.total) === 0) return "incluso na assinatura";
+  return `${dinheiro(ag.total)} (${cobertos.map((x) => x.nome).join(" + ")} pela assinatura)`;
+}
+
 async function textoAgendaDoDia(negocio, dataISO, titulo) {
   const ags = await Agendamento.findAll({
     where: { negocioId: negocio.id, data: dataISO, status: { [Op.notIn]: ["cancelado"] } },
@@ -330,7 +351,7 @@ async function textoAgendaDoDia(negocio, dataISO, titulo) {
   ags.forEach((a) => (porProf[a.profissionalNome || "Sem profissional"] = porProf[a.profissionalNome || "Sem profissional"] || []).push(a));
   const blocos = Object.entries(porProf).map(([nome, lista]) => {
     const linhas = lista.map(
-      (a) => `• ${a.inicio}–${a.fim} *${a.clienteNome}*\n   ${a.servicos.map((s) => s.nome).join(" + ")} · ${dinheiro(a.total)}${a.status === "confirmado" ? " (confirmado)" : ""}`
+      (a) => `• ${a.inicio}–${a.fim} *${a.clienteNome}*\n   ${a.servicos.map((s) => s.nome).join(" + ")} · ${valorTexto(a)}${a.status === "confirmado" ? " (confirmado)" : ""}`
     );
     return `*${nome}* (${lista.length})\n${linhas.join("\n")}`;
   });
@@ -350,13 +371,13 @@ function mensagemParaCliente(negocio, ag, evento) {
   const quando = `${dataExtenso(ag.data)} às ${ag.inicio}`;
   const servs = (ag.servicos || []).map((s) => s.nome).join(" + ");
   if (evento === "criado") {
-    return `Olá, ${primeiroNome}! Seu horário no *${negocio.nome}* está marcado: ${quando} com ${ag.profissionalNome} · ${servs} · ${dinheiro(ag.total)}.\nSe precisar cancelar ou remarcar, é só responder esta mensagem.`;
+    return `Olá, ${primeiroNome}! Seu horário no *${negocio.nome}* está marcado: ${quando} com ${ag.profissionalNome} · ${servs} · ${valorTexto(ag)}.\nSe precisar cancelar ou remarcar, é só responder esta mensagem.`;
   }
   if (evento === "cancelado" || evento === "removido") {
     return `Olá, ${primeiroNome}. Seu horário no *${negocio.nome}* de ${quando} (${servs}) foi *cancelado*.${ag.motivoCancelamento ? ` Motivo: ${ag.motivoCancelamento}.` : ""}\nQuer marcar um novo horário? É só responder aqui.`;
   }
   if (evento === "alterado") {
-    return `Olá, ${primeiroNome}! Seu horário no *${negocio.nome}* foi atualizado: ${quando} com ${ag.profissionalNome} · ${servs} · ${dinheiro(ag.total)}.\nQualquer dúvida, é só responder.`;
+    return `Olá, ${primeiroNome}! Seu horário no *${negocio.nome}* foi atualizado: ${quando} com ${ag.profissionalNome} · ${servs} · ${valorTexto(ag)}.\nQualquer dúvida, é só responder.`;
   }
   return null;
 }
@@ -370,7 +391,7 @@ async function avisarAgendaAtualizada(negocio, agendamento, evento, { avisarClie
   if (!negocio.telefoneDono && !mensagemCliente) return;
   try {
     const rotulo = { criado: "Novo agendamento", alterado: "Agendamento alterado", cancelado: "Agendamento cancelado", removido: "Agendamento removido" }[evento] || "Agenda atualizada";
-    const resumo = `${rotulo}: ${agendamento.clienteNome} com ${agendamento.profissionalNome} · ${dataBR(agendamento.data)} ${agendamento.inicio} · ${(agendamento.servicos || []).map((s) => s.nome).join(" + ")} · ${dinheiro(agendamento.total)}`;
+    const resumo = `${rotulo}: ${agendamento.clienteNome} com ${agendamento.profissionalNome} · ${dataBR(agendamento.data)} ${agendamento.inicio} · ${(agendamento.servicos || []).map((s) => s.nome).join(" + ")} · ${valorTexto(agendamento)}`;
     const texto = negocio.telefoneDono ? `${resumo}\n\n${await textoAgendaDoDia(negocio, agendamento.data, "Agenda atualizada")}` : null;
     await fetch(url, {
       method: "POST",
@@ -403,8 +424,8 @@ const HORARIOS_PADRAO = {
 };
 
 module.exports = {
-  FUSO, DIAS, HORARIOS_PADRAO, paraMin, paraHora, arred, dinheiro, somenteDigitos, semAcento, hojeISO, agoraMin,
+  FUSO, DIAS, HORARIOS_PADRAO, paraMin, paraHora, arred, dinheiro, somenteDigitos, telefoneBR, variantesTelefone, semAcento, hojeISO, agoraMin,
   diaSemana, somarDias, dataBR, dataExtenso, normalizarData, normalizarHora, lerDia, textoHorarios, bloqueiosDoDia,
   janelaProfissional, resolverServicos, profissionaisDoNegocio, duracaoPara, acharProfissional, ocupacaoDoDia,
-  disponibilidade, escolherProfissional, validarHorario, calcularOrcamento, textoAgendaDoDia, avisarAgendaAtualizada, mensagemParaCliente,
+  disponibilidade, escolherProfissional, validarHorario, calcularOrcamento, valorTexto, textoAgendaDoDia, avisarAgendaAtualizada, mensagemParaCliente,
 };
