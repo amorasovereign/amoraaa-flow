@@ -23,7 +23,10 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
     status: agendamento?.status || "agendado",
     observacoes: agendamento?.observacoes || "",
     avisarCliente: true,
+    // Assinatura: ao editar, mantém o que o agendamento já fazia
+    usarAssinatura: agendamento?.id ? (agendamento.servicos || []).some((x) => x.assinatura) : true,
   }));
+  const [assinatura, setAssinatura] = useState(null);
   const [orcamento, setOrcamento] = useState(null);
   const [disp, setDisp] = useState(null);
   const [carregandoLivres, setCarregandoLivres] = useState(false);
@@ -64,12 +67,28 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
           cupom: form.cupom || null,
           descontoManualPercentual: form.descontoManualPercentual === "" ? undefined : form.descontoManualPercentual,
           descontoExtraPercentual: editando ? agendamento.descontoExtraPercentual : undefined,
+          telefone: form.telefone || undefined,
+          data: form.data || undefined,
+          usarAssinatura: form.usarAssinatura,
+          ignorarId: editando ? agendamento.id : undefined,
         })
         .then((r) => setOrcamento(r.data))
         .catch(() => setOrcamento(null));
     }, 250);
     return () => clearTimeout(t);
-  }, [form.servicos, form.cupom, form.descontoManualPercentual, form.profissionalId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [form.servicos, form.cupom, form.descontoManualPercentual, form.profissionalId, form.telefone, form.data, form.usarAssinatura]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // O cliente é assinante? (pelo telefone; o saldo é do mês da data escolhida)
+  useEffect(() => {
+    if (form.telefone.replace(/\D/g, "").length < 10) return setAssinatura(null);
+    const t = setTimeout(() => {
+      api
+        .get("/assinaturas/cliente", { params: { telefone: form.telefone, data: form.data } })
+        .then((r) => setAssinatura(r.data && r.data.vigente ? r.data : null))
+        .catch(() => setAssinatura(null));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [form.telefone, form.data]);
 
   // Horários livres (de um profissional ou de todos os aptos)
   useEffect(() => {
@@ -144,7 +163,7 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} style={{ border: "none", background: "none", fontSize: 24, color: "#6E7482", cursor: "pointer" }}>×</button>
+          <button type="button" onClick={onClose} aria-label="Fechar" style={{ border: "none", background: "none", fontSize: 26, lineHeight: 1, color: "#6E7482", cursor: "pointer", padding: 4 }}>×</button>
         </div>
 
         {erro && (
@@ -165,12 +184,31 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
           </div>
         </div>
 
+        {assinatura && (
+          <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 12, background: "#0F2B24", border: "1px solid #1F5A4A" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <strong style={{ color: "#7CE0C4", fontSize: 14 }}>Assinante{assinatura.plano ? ` · ${assinatura.plano}` : ""}</strong>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, cursor: "pointer" }}>
+                <input type="checkbox" checked={form.usarAssinatura} onChange={(e) => set("usarAssinatura", e.target.checked)} style={{ accentColor: s.OURO }} />
+                Usar a assinatura
+              </label>
+            </div>
+            <div style={{ fontSize: 12.5, color: "#9AA0AA", marginTop: 6, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+              {(assinatura.saldo || []).map((l) => (
+                <span key={l.servicoId}>
+                  {l.nome}: <strong style={{ color: l.ilimitado || l.restantes > 0 ? "#D4D8DD" : "#F28B8B" }}>{l.ilimitado ? "ilimitado" : `${l.restantes} de ${l.quantidade} no mês`}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         <label style={{ ...s.label, marginTop: 16 }}>Serviços</label>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 220, overflowY: "auto", paddingRight: 4 }}>
           {porCategoria.map(([cat, lista]) => (
             <div key={cat}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#6E7482", marginBottom: 6 }}>{cat}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 6 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 200px), 1fr))", gap: 6 }}>
                 {lista.map((x) => {
                   const marcado = form.servicos.includes(x.id);
                   return (
@@ -222,7 +260,7 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
             </span>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, maxHeight: 104, overflowY: "auto" }}>
               {horarios.map((h) => (
-                <button
+                <button className="hora-livre"
                   key={h.hora}
                   type="button"
                   title={h.profissionais.map((p) => p.nome).join(", ")}
@@ -275,10 +313,16 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
 
         {orcamento && (
           <div style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "#0F2B24", border: "1px solid #1F4A63" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, color: "#D4D4D4" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 13.5, color: "#D4D4D4" }}>
               <span>{orcamento.quantidade} serviço(s) · {duracaoTexto(orcamento.duracaoTotal)}</span>
               <span>Subtotal {dinheiro(orcamento.subtotal)}</span>
             </div>
+            {orcamento.assinatura?.cobertos?.length > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13.5, color: "#7CE0C4", marginTop: 4 }}>
+                <span>Pela assinatura: {orcamento.assinatura.cobertos.join(" + ")}</span>
+                <span style={{ whiteSpace: "nowrap" }}>sem custo</span>
+              </div>
+            )}
             {orcamento.descontoValor > 0 && (
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, color: "#6FD69A", marginTop: 4 }}>
                 <span>Desconto ({orcamento.descontoMotivo})</span>
@@ -301,7 +345,7 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
           </label>
         )}
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+        <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
           <button type="button" style={s.btnSecondary} onClick={onClose}>Fechar</button>
           <button type="button" style={{ ...s.btnPrimary, opacity: salvando ? 0.7 : 1 }} onClick={salvar} disabled={salvando}>
             {salvando ? "Salvando..." : editando ? "Salvar alterações" : "Cadastrar agendamento"}

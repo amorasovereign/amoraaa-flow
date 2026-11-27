@@ -49,6 +49,7 @@ export default function Configuracoes() {
           .sort((a, b) => a.minServicos - b.minServicos),
       });
       setCfg(r.data);
+      window.dispatchEvent(new Event("negocio-atualizado")); // o menu mostra ou esconde Assinantes
       setSucesso("Configurações salvas.");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -120,6 +121,17 @@ export default function Configuracoes() {
               </div>
             </div>
             <p style={{ fontSize: 12, color: "#6E7482", margin: "6px 0 0" }}>O dono recebe a agenda todo dia às 3h e a cada mudança. A instância liga o número do WhatsApp a este negócio (só o administrador altera).</p>
+          </div>
+
+          <div style={s.card}>
+            <strong style={sec}>Assinaturas</strong>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 12, fontSize: 14, cursor: "pointer" }}>
+              <input type="checkbox" checked={!!cfg.usaAssinaturas} onChange={(e) => set("usaAssinaturas", e.target.checked)} style={{ accentColor: s.OURO, marginTop: 3 }} />
+              Este negócio tem clientes assinantes (planos mensais)
+            </label>
+            <p style={{ fontSize: 12, color: "#6E7482", margin: "6px 0 0" }}>
+              Ligado, aparece o menu Assinantes para cadastrar quem já assina e quais serviços tem: ilimitados ou uma quantidade por mês. Esses serviços saem sem custo no agendamento enquanto houver saldo no mês. Desligado, nada muda na agenda nem no WhatsApp.
+            </p>
           </div>
 
           <div style={s.card}>

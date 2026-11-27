@@ -251,7 +251,7 @@ export default function Profissionais() {
               </>
             )}
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+            <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
               <button style={s.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>
               <button style={s.btnPrimary} onClick={salvar}>Salvar</button>
             </div>

@@ -1,5 +1,7 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
 body {
   font-family: "Inter", "Calibri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: #0D1014;
@@ -7,6 +9,8 @@ body {
   color-scheme: dark;
 }
 button, input, select, textarea { font-family: inherit; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+.grade-responsiva > * { min-width: 0; }
 select {
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -20,6 +24,42 @@ select {
 a { color: inherit; }
 @media (max-width: 860px) {
   .grade-responsiva { grid-template-columns: 1fr !important; }
+  /* Medidas para celular usadas pelos estilos compartilhados (styles.js) */
+  :root {
+    --page-pad: 16px 14px calc(32px + env(safe-area-inset-bottom));
+    --card-pad: 16px;
+    --title-size: 21px;
+    --header-pad: 10px 12px;
+    --header-gap: 10px;
+    --input-font: 16px;
+    --overlay-pad: 0;
+    --overlay-align: flex-end;
+    --modal-radius: 18px 18px 0 0;
+    --modal-max-h: 94dvh;
+    --modal-pad: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  /* Botões do rodapé dos modais ocupam a largura toda, fáceis de tocar */
+  .acoes-modal { flex-wrap: wrap; }
+  .acoes-modal > button { flex: 1 1 140px; padding-top: 13px !important; padding-bottom: 13px !important; }
+  .rolagem-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .hora-livre { padding: 8px 12px !important; font-size: 13.5px !important; }
+  /* Links de ação (Editar, Confirmar...) com área de toque maior */
+  .acoes-agendamento { gap: 4px 18px !important; }
+  .acoes-agendamento > button { padding: 8px 0 !important; font-size: 13.5px !important; }
+  .tabela-compacta th, .tabela-compacta td { padding: 10px 6px !important; font-size: 13px; }
+  .valor-previsto { min-width: 0 !important; }
+  /* Tabelas com muitas colunas viram cartões: cada célula mostra o próprio rótulo */
+  .envolve-tabela { background: none !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .tabela-cartoes thead { display: none; }
+  .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tr { display: block; width: 100%; }
+  .tabela-cartoes tr { background: #13171D; border: 1px solid #262B33; border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; }
+  .tabela-cartoes td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border: none !important; padding: 5px 0 !important; text-align: right !important; overflow-wrap: anywhere; }
+  .tabela-cartoes td::before { content: attr(data-rotulo); flex-shrink: 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6E7482; }
+  .tabela-cartoes td:first-child { display: block; text-align: left !important; font-size: 15px; padding-bottom: 8px !important; border-bottom: 1px solid #1C2027 !important; margin-bottom: 4px; }
+  .tabela-cartoes td:first-child::before { content: none; }
+  .tabela-cartoes td:last-child { border-top: 1px solid #1C2027 !important; margin-top: 4px; padding-top: 10px !important; }
+  .tabela-cartoes td:last-child::before { content: none; }
+  .tabela-cartoes td:last-child > div { gap: 18px !important; }
 }
 @media (max-width: 700px) {
   .esconde-celular { display: none !important; }

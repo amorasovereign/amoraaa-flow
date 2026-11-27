@@ -180,6 +180,6 @@ const EST = {
     background: "#13171D",
     height: 46,
   },
-  input: { flex: 1, border: "none", background: "none", color: "#E7E9EC", fontSize: 14, height: "100%", padding: 0 },
+  input: { flex: 1, border: "none", background: "none", color: "#E7E9EC", fontSize: "var(--input-font, 14px)", height: "100%", padding: 0 },
   botaoOlho: { border: "none", background: "none", padding: 4, cursor: "pointer", display: "flex", alignItems: "center", flexShrink: 0 },
 };

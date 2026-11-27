@@ -77,8 +77,8 @@ export default function Negocios() {
         <input style={s.input} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, tipo ou instância..." />
       </div>
 
-      <div style={{ ...s.card, padding: 8, overflowX: "auto" }}>
-        <table style={s.table}>
+      <div className="envolve-tabela" style={{ ...s.card, padding: 8, overflowX: "auto" }}>
+        <table className="tabela-cartoes" style={s.table}>
           <thead>
             <tr>
               <th style={s.th}>Negócio</th>
@@ -95,20 +95,20 @@ export default function Negocios() {
           <tbody>
             {filtrados.map((n) => (
               <tr key={n.id}>
-                <td style={s.td}>
+                <td data-rotulo="Negócio" style={s.td}>
                   <strong>{n.nome}</strong>
                   <div style={{ fontSize: 12, color: "#6E7482" }}>{n.tipo || "—"}</div>
                 </td>
-                <td style={s.td}>{n.instanciaWhatsapp ? <code style={{ fontSize: 12.5 }}>{n.instanciaWhatsapp}</code> : <span style={{ color: "#F28B8B", fontSize: 12.5 }}>não ligada</span>}</td>
-                <td style={s.td}>{telefoneTexto(n.telefoneDono) || "—"}</td>
-                <td style={s.td}>{n.profissionais}</td>
-                <td style={s.td}>{n.servicos}</td>
-                <td style={s.td}>{n.usuarios}</td>
-                <td style={s.td}>{n.agendamentosHoje}</td>
-                <td style={s.td}>
+                <td data-rotulo="Instância" style={s.td}>{n.instanciaWhatsapp ? <code style={{ fontSize: 12.5 }}>{n.instanciaWhatsapp}</code> : <span style={{ color: "#F28B8B", fontSize: 12.5 }}>não ligada</span>}</td>
+                <td data-rotulo="Dono" style={s.td}>{telefoneTexto(n.telefoneDono) || "—"}</td>
+                <td data-rotulo="Profissionais" style={s.td}>{n.profissionais}</td>
+                <td data-rotulo="Serviços" style={s.td}>{n.servicos}</td>
+                <td data-rotulo="Acessos" style={s.td}>{n.usuarios}</td>
+                <td data-rotulo="Hoje" style={s.td}>{n.agendamentosHoje}</td>
+                <td data-rotulo="Status" style={s.td}>
                   <span style={n.ativo ? s.chip("#0F2A1A", "#6FD69A") : s.chip("#1C2027", "#9AA0AA")}>{n.ativo ? "Ativo" : "Inativo"}</span>
                 </td>
-                <td style={s.td}>
+                <td data-rotulo="Ações" style={s.td}>
                   <div style={{ display: "flex", gap: 12 }}>
                     <button style={{ ...s.linkBtn, color: "#6FD69A" }} onClick={() => entrar(n)}>Abrir</button>
                     <button style={s.linkBtn} onClick={() => setForm({ ...n, telefoneDono: n.telefoneDono || "", instanciaWhatsapp: n.instanciaWhatsapp || "", tipo: n.tipo || "" })}>Editar</button>
@@ -156,7 +156,7 @@ export default function Negocios() {
               <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} style={{ accentColor: s.OURO }} />
               Ativo (desativado: ninguém do negócio entra e o WhatsApp para de agendar)
             </label>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+            <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
               <button style={s.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>
               <button style={s.btnPrimary} onClick={salvar}>Salvar</button>
             </div>

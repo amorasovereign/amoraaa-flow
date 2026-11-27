@@ -63,6 +63,17 @@ O isolamento é feito no servidor: um usuário de um negócio nunca acessa dados
 - **Conflitos:** não deixa marcar fora do horário, em pausa, em bloqueio, no passado ou em cima de outro atendimento do mesmo profissional, e devolve os horários livres.
 - **Descontos:** por quantidade de serviços, por cupom, extra do agente (até o limite configurado) e manual.
 - **Cancelamento:** pelo WhatsApp (até X horas antes, configurável) ou pelo sistema, com motivo.
+- **Telefones:** guardados sempre com o 55 do Brasil, como chegam do WhatsApp. Quem digita sem o 55 na recepção cai no mesmo cliente.
+
+### Assinaturas (opcional, por negócio)
+
+Para negócios que vendem planos mensais (ex.: clube da barba). Começa **desligado**; quem não usa não vê nada diferente.
+
+- Liga em **Configurações → Assinaturas**. Aparece o menu **Assinantes** (gestor e recepção).
+- Cada assinante tem os serviços do plano: **ilimitados** ou com **quantidade por mês**. A contagem é por mês do calendário (zera todo dia 1º); vale início e fim opcionais e dá para desativar.
+- Ao agendar (pelo sistema ou pelo WhatsApp), os serviços cobertos e com saldo entram **sem custo** e marcados como assinatura. Acabou o saldo do mês, o serviço é cobrado normalmente. Cancelar devolve o saldo; falta conta como usado.
+- No cadastro do agendamento aparece o saldo do assinante e a opção de não usar a assinatura naquele atendimento.
+- A atendente do WhatsApp consulta o plano com a ferramenta `minha_assinatura` (rota `GET /api/agente/minha-assinatura`).
 
 ### Avisos no WhatsApp
 

@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import * as s from "../styles";
 import { DIAS, dataBR, diaSemana, dinheiro, hojeISO, somarDias, telefoneTexto } from "../utils";
 import { Icone } from "./Marca";
+import useCelular from "../useCelular";
 
 const ICO = { color: "#49C2A0", marginRight: 4 };
 
@@ -18,6 +19,8 @@ const paraHora = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String
 // Clique num horário vazio para agendar; clique num atendimento para ver e agir.
 export default function AgendaDia({ data, setData, onNovo, onAbrir, recarregar }) {
   const { podeAgendar } = useAuth();
+  const celular = useCelular();
+  const larguraColuna = celular ? 140 : 170;
   const [dia, setDia] = useState(null);
   const [erro, setErro] = useState("");
 
@@ -70,11 +73,11 @@ export default function AgendaDia({ data, setData, onNovo, onAbrir, recarregar }
           <span style={s.chip("#0F2B24", "#7CE0C4")}>{ativos.length} atendimento(s)</span>
           <span style={s.chip("#0F2A1A", "#6FD69A")}>Previsto {dinheiro(previsto)}</span>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button style={s.btnSecondary} onClick={() => setData(somarDias(data, -1))}>‹</button>
-          <button style={s.btnSecondary} onClick={() => setData(hojeISO())}>Hoje</button>
-          <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ ...s.input, width: 150 }} />
-          <button style={s.btnSecondary} onClick={() => setData(somarDias(data, 1))}>›</button>
+        <div style={{ display: "flex", gap: 8, flex: celular ? "1 1 100%" : "0 0 auto", minWidth: 0 }}>
+          <button style={{ ...s.btnSecondary, padding: "10px 14px" }} onClick={() => setData(somarDias(data, -1))} aria-label="Dia anterior">‹</button>
+          <button style={{ ...s.btnSecondary, padding: "10px 14px" }} onClick={() => setData(hojeISO())}>Hoje</button>
+          <input type="date" value={data} onChange={(e) => e.target.value && setData(e.target.value)} style={{ ...s.input, width: celular ? "auto" : 150, flex: celular ? "1 1 0" : undefined, minWidth: 0 }} />
+          <button style={{ ...s.btnSecondary, padding: "10px 14px" }} onClick={() => setData(somarDias(data, 1))} aria-label="Próximo dia">›</button>
         </div>
       </div>
 
@@ -89,8 +92,8 @@ export default function AgendaDia({ data, setData, onNovo, onAbrir, recarregar }
       {dia && dia.profissionais.length === 0 && <p style={{ color: "#6E7482" }}>Nenhum profissional ativo.</p>}
 
       {dia && dia.profissionais.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
-          <div style={{ display: "grid", gridTemplateColumns: `56px repeat(${dia.profissionais.length}, minmax(170px, 1fr))`, minWidth: 56 + dia.profissionais.length * 170 }}>
+        <div style={{ overflowX: "auto", overflowY: "hidden", WebkitOverflowScrolling: "touch", margin: celular ? "0 -4px" : 0 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `${celular ? 44 : 56}px repeat(${dia.profissionais.length}, minmax(${larguraColuna}px, 1fr))`, minWidth: (celular ? 44 : 56) + dia.profissionais.length * larguraColuna }}>
             {/* Cabeçalho */}
             <div />
             {dia.profissionais.map((p) => (
@@ -205,12 +208,15 @@ export function DetalheAgendamento({ ag, onClose, children }) {
           <div><Icone nome="pessoa" tamanho={15} style={ICO} /> {ag.profissionalNome}{ag.profissionalEscolhidoPeloCliente ? " (escolhido pelo cliente)" : ""}</div>
           <div><Icone nome="tesoura" tamanho={15} style={ICO} /> {ag.servicos.map((x) => x.nome).join(" + ")}</div>
           <div><Icone nome="dinheiro" tamanho={15} style={ICO} /> {dinheiro(ag.total)}{Number(ag.descontoValor) > 0 ? ` (desconto ${dinheiro(ag.descontoValor)})` : ""}</div>
+          {ag.servicos.some((x) => x.assinatura) && (
+            <div style={{ color: "#7CE0C4" }}><Icone nome="assinatura" tamanho={15} style={ICO} /> Pela assinatura: {ag.servicos.filter((x) => x.assinatura).map((x) => x.nome).join(" + ")}</div>
+          )}
           <div><Icone nome="celular" tamanho={15} style={ICO} /> {ag.origem === "whatsapp" ? "Marcado pelo WhatsApp" : "Marcado no sistema"}</div>
           {ag.observacoes && <div><Icone nome="nota" tamanho={15} style={ICO} /> {ag.observacoes}</div>}
           {ag.motivoCancelamento && <div style={{ color: "#F28B8B" }}>Motivo do cancelamento: {ag.motivoCancelamento}</div>}
         </div>
         <div style={{ marginTop: 16 }}>{children}</div>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
           <button style={s.btnSecondary} onClick={onClose}>Fechar</button>
         </div>
       </div>

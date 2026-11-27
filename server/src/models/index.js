@@ -32,6 +32,8 @@ const Negocio = sequelize.define(
     observacoesAgente: { type: DataTypes.TEXT, allowNull: true }, // instruções extras para o agente
     // Avisar o cliente no WhatsApp quando o negócio marca, remarca ou cancela pelo sistema
     avisarClienteMudancas: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    // O negócio vende assinaturas (planos mensais)? Liga a tela de Assinantes.
+    usaAssinaturas: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   },
   { tableName: "negocios", timestamps: true }
 );
@@ -198,6 +200,25 @@ const Bloqueio = sequelize.define(
   { tableName: "bloqueios", timestamps: true }
 );
 
+// Assinatura de um cliente: quais serviços ele tem, ilimitados ou com
+// quantidade por mês (mês do calendário). Um cliente tem no máximo uma ativa.
+//   itens: [{ servicoId, ilimitado: true }] ou [{ servicoId, quantidade: 4 }]
+const Assinatura = sequelize.define(
+  "Assinatura",
+  {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    negocioId: { type: DataTypes.INTEGER, allowNull: false },
+    clienteId: { type: DataTypes.INTEGER, allowNull: false },
+    plano: { type: DataTypes.STRING(80), allowNull: true }, // nome do plano, ex.: "Clube da barba"
+    ativa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    inicio: { type: DataTypes.DATEONLY, allowNull: true },
+    fim: { type: DataTypes.DATEONLY, allowNull: true }, // vazio = sem data para acabar
+    itens: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    observacoes: { type: DataTypes.TEXT, allowNull: true },
+  },
+  { tableName: "assinaturas", timestamps: true, indexes: [{ fields: ["negocioId", "clienteId"] }] }
+);
+
 Negocio.hasMany(Usuario, { foreignKey: "negocioId" });
 Usuario.belongsTo(Negocio, { foreignKey: "negocioId" });
 Negocio.hasMany(Profissional, { foreignKey: "negocioId" });
@@ -218,6 +239,9 @@ Agendamento.belongsTo(Profissional, { foreignKey: "profissionalId" });
 Cliente.hasMany(Agendamento, { foreignKey: "clienteId" });
 Agendamento.belongsTo(Cliente, { foreignKey: "clienteId" });
 Usuario.belongsTo(Profissional, { foreignKey: "profissionalId" });
+Negocio.hasMany(Assinatura, { foreignKey: "negocioId" });
+Cliente.hasMany(Assinatura, { foreignKey: "clienteId" });
+Assinatura.belongsTo(Cliente, { foreignKey: "clienteId" });
 
 module.exports = {
   sequelize,
@@ -230,4 +254,5 @@ module.exports = {
   Agendamento,
   Cupom,
   Bloqueio,
+  Assinatura,
 };

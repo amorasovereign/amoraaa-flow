@@ -5,6 +5,7 @@ import AgendamentoModal from "../components/AgendamentoModal";
 import AcoesAgendamento from "../components/AcoesAgendamento";
 import AgendaDia, { DetalheAgendamento } from "../components/AgendaDia";
 import { useAuth } from "../auth";
+import useCelular from "../useCelular";
 import { DIAS, DIAS_CURTOS, MESES, dataBR, diaSemana, dinheiro, duracaoTexto, fimDoMes, hojeISO, telefoneTexto } from "../utils";
 
 // Duas visões: o DIA por profissional (colunas com horários) e o MÊS
@@ -12,6 +13,7 @@ import { DIAS, DIAS_CURTOS, MESES, dataBR, diaSemana, dinheiro, duracaoTexto, fi
 export default function Agenda() {
   const hoje = hojeISO();
   const { podeAgendar } = useAuth();
+  const celular = useCelular();
   const [visao, setVisao] = useState(() => {
     try {
       return localStorage.getItem("agenda.visao") || "dia";
@@ -163,8 +165,8 @@ export default function Agenda() {
       <div className="grade-responsiva" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.55fr) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
         {/* Calendário */}
         <div style={s.card}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-            <button style={s.btnSecondary} onClick={() => mudarMes(-1)}>‹</button>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14 }}>
+            <button style={{ ...s.btnSecondary, padding: "10px 14px" }} onClick={() => mudarMes(-1)} aria-label="Mês anterior">‹</button>
             <strong style={{ fontSize: 16 }}>{MESES[mesNum - 1]} {ano}</strong>
             <div style={{ display: "flex", gap: 8 }}>
               <button
@@ -176,10 +178,10 @@ export default function Agenda() {
               >
                 Hoje
               </button>
-              <button style={s.btnSecondary} onClick={() => mudarMes(1)}>›</button>
+              <button style={{ ...s.btnSecondary, padding: "10px 14px" }} onClick={() => mudarMes(1)} aria-label="Próximo mês">›</button>
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: celular ? 4 : 6 }}>
             {DIAS_CURTOS.map((d) => (
               <div key={d} style={{ fontSize: 11.5, fontWeight: 700, color: "#6E7482", textAlign: "center", paddingBottom: 4 }}>{d}</div>
             ))}
@@ -194,10 +196,12 @@ export default function Agenda() {
                   type="button"
                   onClick={() => setDiaSel(iso)}
                   style={{
-                    minHeight: 78,
-                    borderRadius: 12,
-                    padding: 8,
-                    textAlign: "left",
+                    minHeight: celular ? 52 : 78,
+                    minWidth: 0,
+                    borderRadius: celular ? 9 : 12,
+                    padding: celular ? "6px 4px" : 8,
+                    textAlign: celular ? "center" : "left",
+                    alignItems: celular ? "center" : "stretch",
                     cursor: "pointer",
                     border: `1.5px solid ${sel ? s.OURO : ehHoje ? "#1F4A63" : "#262B33"}`,
                     background: sel ? "#0F2B24" : "#13171D",
@@ -207,12 +211,15 @@ export default function Agenda() {
                   }}
                 >
                   <span style={{ fontSize: 13, fontWeight: 800, color: ehHoje ? s.OURO_ESCURO : "#D4D4D4" }}>{Number(iso.slice(8))}</span>
-                  {info?.ativos > 0 && (
-                    <>
-                      <span style={{ fontSize: 11, color: "#9AA0AA" }}>{info.ativos} atend.</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#6FD69A" }}>{dinheiro(info.previsto)}</span>
-                    </>
-                  )}
+                  {info?.ativos > 0 &&
+                    (celular ? (
+                      <span style={{ fontSize: 10.5, fontWeight: 700, color: "#07110E", background: "#49C2A0", borderRadius: 99, padding: "1px 6px" }}>{info.ativos}</span>
+                    ) : (
+                      <>
+                        <span style={{ fontSize: 11, color: "#9AA0AA" }}>{info.ativos} atend.</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "#6FD69A" }}>{dinheiro(info.previsto)}</span>
+                      </>
+                    ))}
                 </button>
               );
             })}

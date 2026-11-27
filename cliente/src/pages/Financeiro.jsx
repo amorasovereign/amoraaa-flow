@@ -81,35 +81,35 @@ export default function Financeiro() {
           <p style={{ color: "#6E7482" }}>Nenhum agendamento neste mês.</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={s.table}>
+            <table className="tabela-compacta" style={s.table}>
               <thead>
                 <tr>
                   <th style={s.th}>Dia</th>
                   <th style={s.th}>Atend.</th>
                   <th style={{ ...s.th, width: "40%" }}>Previsto</th>
                   <th style={{ ...s.th, textAlign: "right" }}>Recebido</th>
-                  <th style={{ ...s.th, textAlign: "right" }}>Cancelado</th>
-                  <th style={{ ...s.th, textAlign: "right" }}>Descontos</th>
+                  <th className="esconde-celular" style={{ ...s.th, textAlign: "right" }}>Cancelado</th>
+                  <th className="esconde-celular" style={{ ...s.th, textAlign: "right" }}>Descontos</th>
                 </tr>
               </thead>
               <tbody>
                 {dados.porDia.map((d) => (
                   <tr key={d.data} style={{ background: d.data === hoje ? "#0F2B24" : undefined }}>
                     <td style={s.td}>
-                      <strong>{dataBR(d.data)}</strong> <span style={{ color: "#6E7482", fontSize: 12 }}>{DIAS_CURTOS[diaSemana(d.data)]}</span>
+                      <strong>{dataBR(d.data).slice(0, 5)}<span className="esconde-celular">{dataBR(d.data).slice(5)}</span></strong> <span style={{ color: "#6E7482", fontSize: 12 }}>{DIAS_CURTOS[diaSemana(d.data)]}</span>
                     </td>
                     <td style={s.td}>{d.quantidade}</td>
                     <td style={s.td}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ flex: 1, height: 10, background: "#1C2027", borderRadius: 99, overflow: "hidden" }}>
+                        <div className="esconde-celular" style={{ flex: 1, height: 10, background: "#1C2027", borderRadius: 99, overflow: "hidden" }}>
                           <div style={{ width: `${(d.previsto / maxDia) * 100}%`, height: "100%", background: "linear-gradient(90deg, #7CE0C4, #49C2A0)" }} />
                         </div>
-                        <strong style={{ minWidth: 92, textAlign: "right" }}>{dinheiro(d.previsto)}</strong>
+                        <strong className="valor-previsto" style={{ minWidth: 92, textAlign: "right", whiteSpace: "nowrap", marginLeft: "auto" }}>{dinheiro(d.previsto)}</strong>
                       </div>
                     </td>
                     <td style={{ ...s.td, textAlign: "right", color: "#6FD69A" }}>{dinheiro(d.realizado)}</td>
-                    <td style={{ ...s.td, textAlign: "right", color: "#9AA0AA" }}>{dinheiro(d.cancelado)}</td>
-                    <td style={{ ...s.td, textAlign: "right", color: "#7CE0C4" }}>{dinheiro(d.descontos)}</td>
+                    <td className="esconde-celular" style={{ ...s.td, textAlign: "right", color: "#9AA0AA" }}>{dinheiro(d.cancelado)}</td>
+                    <td className="esconde-celular" style={{ ...s.td, textAlign: "right", color: "#7CE0C4" }}>{dinheiro(d.descontos)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -122,15 +122,15 @@ export default function Financeiro() {
         <div style={{ ...s.card, marginBottom: 16 }}>
           <strong style={{ fontSize: 16 }}>Por profissional · {MESES[mesNum - 1]} {ano}</strong>
           <div style={{ overflowX: "auto", marginTop: 10 }}>
-            <table style={s.table}>
+            <table className="tabela-compacta" style={s.table}>
               <thead>
                 <tr>
                   <th style={s.th}>Profissional</th>
                   <th style={s.th}>Atend.</th>
-                  <th style={s.th}>Horas</th>
+                  <th className="esconde-celular" style={s.th}>Horas</th>
                   <th style={{ ...s.th, textAlign: "right" }}>Previsto</th>
                   <th style={{ ...s.th, textAlign: "right" }}>Recebido</th>
-                  <th style={{ ...s.th, textAlign: "right" }}>Ticket médio</th>
+                  <th className="esconde-celular" style={{ ...s.th, textAlign: "right" }}>Ticket médio</th>
                 </tr>
               </thead>
               <tbody>
@@ -138,10 +138,10 @@ export default function Financeiro() {
                   <tr key={p.nome}>
                     <td style={s.td}><strong>{p.nome}</strong></td>
                     <td style={s.td}>{p.quantidade}</td>
-                    <td style={s.td}>{duracaoTexto(p.minutos)}</td>
+                    <td className="esconde-celular" style={s.td}>{duracaoTexto(p.minutos)}</td>
                     <td style={{ ...s.td, textAlign: "right" }}>{dinheiro(p.previsto)}</td>
                     <td style={{ ...s.td, textAlign: "right", color: "#6FD69A" }}>{dinheiro(p.realizado)}</td>
-                    <td style={{ ...s.td, textAlign: "right" }}>{dinheiro(p.quantidade ? p.previsto / p.quantidade : 0)}</td>
+                    <td className="esconde-celular" style={{ ...s.td, textAlign: "right" }}>{dinheiro(p.quantidade ? p.previsto / p.quantidade : 0)}</td>
                   </tr>
                 ))}
               </tbody>

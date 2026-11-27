@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import * as s from "../styles";
 import { dinheiro, duracaoTexto, erroApi } from "../utils";
+import useCelular from "../useCelular";
 
 const VAZIO = { nome: "", categoria: "", descricao: "", preco: "", duracaoMin: 30, ativo: true, profissionais: [] };
 
@@ -13,6 +14,7 @@ export default function Servicos() {
   const [sucesso, setSucesso] = useState("");
   const [busca, setBusca] = useState("");
   const [profissionais, setProfissionais] = useState([]);
+  const celular = useCelular();
 
   const carregar = () => {
     api
@@ -80,7 +82,34 @@ export default function Servicos() {
         <input style={s.input} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou categoria..." />
       </div>
 
-      <div style={{ ...s.card, padding: 8, overflowX: "auto" }}>
+      {celular && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {filtrados.map((x) => (
+            <div key={x.id} style={{ ...s.card, padding: 14, opacity: x.ativo ? 1 : 0.65 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ fontSize: 15.5 }}>{x.nome}</strong>
+                  <div style={{ fontSize: 12.5, color: "#6E7482" }}>{x.categoria || "Sem categoria"}{x.ativo ? "" : " · inativo"}</div>
+                </div>
+                <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <strong>{dinheiro(x.preco)}</strong>
+                  <div style={{ fontSize: 12.5, color: "#9AA0AA" }}>{duracaoTexto(x.duracaoMin)}</div>
+                </div>
+              </div>
+              {x.descricao && <div style={{ fontSize: 12.5, color: "#9AA0AA", marginTop: 6 }}>{x.descricao}</div>}
+              <div style={{ fontSize: 12.5, marginTop: 6, color: quemFaz(x.id).length ? "#D4D8DD" : "#F28B8B" }}>
+                {quemFaz(x.id).length ? `Quem faz: ${quemFaz(x.id).map((p) => p.nome).join(", ")}` : "Ninguém faz (não aparece para agendar)"}
+              </div>
+              <div className="acoes-agendamento" style={{ display: "flex", gap: 18, borderTop: "1px solid #1C2027", marginTop: 10, paddingTop: 8 }}>
+                <button style={s.linkBtn} onClick={() => setForm({ ...x, preco: Number(x.preco), profissionais: [] })}>Editar</button>
+                <button style={{ ...s.linkBtn, color: "#F28B8B" }} onClick={() => excluir(x)}>Excluir</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ ...s.card, padding: 8, overflowX: "auto", display: celular ? "none" : "block" }}>
         <table style={s.table}>
           <thead>
             <tr>
@@ -167,7 +196,7 @@ export default function Servicos() {
               <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} style={{ accentColor: s.OURO }} />
               Ativo (aparece para agendamento e no WhatsApp)
             </label>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+            <div className="acoes-modal" style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
               <button style={s.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>
               <button style={s.btnPrimary} onClick={salvar}>Salvar</button>
             </div>

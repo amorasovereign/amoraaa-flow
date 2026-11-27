@@ -1,8 +1,10 @@
 // Criação e alteração de agendamentos (usado pela tela e pelo agente do WhatsApp).
 // Sempre dentro de um negócio. Se o profissional não for informado, o sistema
 // escolhe um que faça os serviços e esteja livre no horário.
+const { Op } = require("sequelize");
 const { Agendamento, Cliente } = require("../models");
 const A = require("./agenda");
+const S = require("./assinaturas");
 
 class ErroAgenda extends Error {
   constructor(mensagem, extra = {}) {
@@ -13,12 +15,12 @@ class ErroAgenda extends Error {
 }
 
 async function garantirCliente(negocioId, nome, telefone) {
-  const tel = A.somenteDigitos(telefone);
+  const tel = A.telefoneBR(telefone);
   if (!tel) return null;
-  const [cliente] = await Cliente.findOrCreate({
-    where: { negocioId, telefone: tel },
-    defaults: { negocioId, nome: nome || "Cliente", telefone: tel },
-  });
+  // Acha o cliente com ou sem o 55; se não existir, cria já com o 55
+  const cliente =
+    (await Cliente.findOne({ where: { negocioId, telefone: { [Op.in]: A.variantesTelefone(tel) } }, order: [["id", "ASC"]] })) ||
+    (await Cliente.create({ negocioId, nome: nome || "Cliente", telefone: tel }));
   if (nome && cliente.nome !== nome && (!cliente.nome || cliente.nome === "Cliente")) await cliente.update({ nome });
   return cliente;
 }
@@ -84,20 +86,28 @@ async function montar(negocio, dados, existente) {
   }
 
   const duracaoTotal = A.duracaoPara(prof, itens) ?? itens.reduce((t, s) => t + s.duracaoMin, 0);
+
+  const clienteNome = String(dados.clienteNome ?? dados.nome ?? existente?.clienteNome ?? "").trim();
+  if (!clienteNome) throw new ErroAgenda("Informe o nome do cliente.");
+  const telefone = A.telefoneBR(dados.telefone ?? existente?.telefone) || null;
+  const cliente = await garantirCliente(negocio.id, clienteNome, telefone);
+
+  // Assinatura: serviços cobertos entram com preço 0. Ao editar sem dizer nada,
+  // mantém o que o agendamento já fazia (usava ou não a assinatura).
+  const usarAssinatura = dados.usarAssinatura ?? (existente ? (existente.servicos || []).some((x) => x.assinatura) : true);
+  const coberto = usarAssinatura
+    ? await S.aplicar(negocio, cliente?.id ?? existente?.clienteId, itens, data, existente?.id)
+    : { itens };
+
   const extra = dados.descontoExtraPercentual !== undefined ? dados.descontoExtraPercentual : existente?.descontoExtraPercentual;
   const manual = dados.descontoManualPercentual !== undefined ? dados.descontoManualPercentual : existente?.descontoManualPercentual;
-  const orc = await A.calcularOrcamento(negocio, itens, {
+  const orc = await A.calcularOrcamento(negocio, coberto.itens, {
     cupom: dados.cupom !== undefined ? dados.cupom : existente?.cupom,
     descontoExtraPercentual: extra,
     descontoManualPercentual: manual,
     duracaoTotal,
   });
   if (orc.erroCupom) throw new ErroAgenda(orc.erroCupom);
-
-  const clienteNome = String(dados.clienteNome ?? dados.nome ?? existente?.clienteNome ?? "").trim();
-  if (!clienteNome) throw new ErroAgenda("Informe o nome do cliente.");
-  const telefone = A.somenteDigitos(dados.telefone ?? existente?.telefone) || null;
-  const cliente = await garantirCliente(negocio.id, clienteNome, telefone);
 
   return {
     negocioId: negocio.id,
