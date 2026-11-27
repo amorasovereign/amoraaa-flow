@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { Op } = require("sequelize");
-const { Servico, Cliente, Agendamento, Cupom, Profissional, ProfissionalServico, Bloqueio, Assinatura } = require("../models");
+const { Servico, Cliente, Agendamento, Cupom, Profissional, ProfissionalServico, Bloqueio, Assinatura, Plano, Mensalidade } = require("../models");
 const A = require("../utils/agenda");
 const AG = require("../utils/agendamentos");
 const S = require("../utils/assinaturas");
@@ -198,15 +198,92 @@ router.get("/clientes", recepcao, tratar(async (req, res) => {
 }));
 
 // ----------------------------- Assinaturas ---------------------------
-// Clientes que já pagam um plano: serviços ilimitados ou com quantidade no mês.
-const comCliente = { include: [{ model: Cliente, attributes: ["id", "nome", "telefone"] }] };
-const comSaldo = async (req, ass, data) => ({ ...ass.toJSON(), saldo: await S.saldo(nid(req), ass, data) });
+// Planos (cadastro geral), assinantes (cliente + plano) e mensalidades do mês.
+const incluiAssinatura = { include: [{ model: Cliente, attributes: ["id", "nome", "telefone"] }, { model: Plano }] };
+const comSaldo = async (req, ass, data) => ({
+  ...ass.toJSON(),
+  nomePlano: S.nomePlano(ass),
+  valorMensal: S.valorDa(ass),
+  vencimentoDia: S.diaDa(ass),
+  saldo: await S.saldo(nid(req), ass, data),
+});
 
+// Planos
+const dinheiroValido = (v) => {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const n = Number(String(v).replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? A.arred(n) : null;
+};
+async function dadosPlano(req, existente) {
+  const b = req.body || {};
+  const d = {};
+  if (b.nome !== undefined) d.nome = String(b.nome || "").trim();
+  if (!existente && !d.nome) throw new AG.ErroAgenda("Informe o nome do plano.");
+  if (d.nome === "") throw new AG.ErroAgenda("Informe o nome do plano.");
+  if (b.descricao !== undefined) d.descricao = String(b.descricao || "").trim() || null;
+  if (b.valor !== undefined || !existente) {
+    d.valor = dinheiroValido(b.valor);
+    if (d.valor === null) throw new AG.ErroAgenda("Informe o valor da mensalidade.");
+  }
+  if (b.diaVencimento !== undefined || !existente) {
+    d.diaVencimento = Math.floor(Number(b.diaVencimento));
+    if (!(d.diaVencimento >= 1 && d.diaVencimento <= 31)) throw new AG.ErroAgenda("O dia de vencimento vai de 1 a 31.");
+  }
+  if (b.ativo !== undefined) d.ativo = !!b.ativo;
+  if (b.itens !== undefined || !existente) {
+    const r = await S.limparItens(nid(req), b.itens);
+    if (r.erro) throw new AG.ErroAgenda(r.erro);
+    d.itens = r.itens;
+  }
+  return d;
+}
+const resumoPlano = async (p) => {
+  const ativas = await Assinatura.count({ where: { planoId: p.id, ativa: true } });
+  return { ...p.toJSON(), assinantes: ativas, previstoMes: A.arred(ativas * Number(p.valor)) };
+};
+router.get("/planos", recepcao, tratar(async (req, res) => {
+  const lista = await Plano.findAll({ where: { negocioId: nid(req) }, order: [["ativo", "DESC"], ["nome", "ASC"]] });
+  res.json(await Promise.all(lista.map(resumoPlano)));
+}));
+router.post("/planos", gestao, tratar(async (req, res) => {
+  const p = await Plano.create({ ...(await dadosPlano(req)), negocioId: nid(req) });
+  res.status(201).json(await resumoPlano(p));
+}));
+router.put("/planos/:id", gestao, tratar(async (req, res) => {
+  const p = await Plano.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!p) return res.status(404).json({ error: "Plano não encontrado." });
+  await p.update(await dadosPlano(req, p));
+  res.json(await resumoPlano(p));
+}));
+router.delete("/planos/:id", gestao, tratar(async (req, res) => {
+  const p = await Plano.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!p) return res.status(404).json({ error: "Plano não encontrado." });
+  // Com assinantes (mesmo antigos), só desativa: o histórico depende dele
+  if (await Assinatura.count({ where: { planoId: p.id } })) {
+    await p.update({ ativo: false });
+    return res.json({ ok: true, desativado: true });
+  }
+  await p.destroy();
+  res.json({ ok: true });
+}));
+
+// Assinantes
 router.get("/assinaturas", recepcao, tratar(async (req, res) => {
   const where = { negocioId: nid(req) };
   if (req.query.ativas === "true") where.ativa = true;
-  const lista = await Assinatura.findAll({ where, ...comCliente, order: [["ativa", "DESC"], [Cliente, "nome", "ASC"]] });
-  res.json(await Promise.all(lista.map((a) => comSaldo(req, a))));
+  if (req.query.planoId) where.planoId = Number(req.query.planoId);
+  const lista = await Assinatura.findAll({ where, ...incluiAssinatura, order: [["ativa", "DESC"], [Cliente, "nome", "ASC"]] });
+  // Situação da mensalidade do mês atual de cada um
+  const mes = A.hojeISO().slice(0, 7);
+  const mens = Object.fromEntries((await S.mensalidadesDoMes(nid(req), mes)).map((m) => [m.assinaturaId, m]));
+  res.json(
+    await Promise.all(
+      lista.map(async (a) => {
+        const m = mens[a.id];
+        return { ...(await comSaldo(req, a)), mensalidadeMes: m ? { id: m.id, vencimento: m.vencimento, valor: Number(m.valor), pagoEm: m.pagoEm } : null };
+      })
+    )
+  );
 }));
 
 // Assinatura do cliente pelo telefone (usada no cadastro de agendamento)
@@ -221,7 +298,6 @@ router.get("/assinaturas/cliente", recepcao, tratar(async (req, res) => {
 async function dadosAssinatura(req, existente) {
   const b = req.body || {};
   const d = {};
-  if (b.plano !== undefined) d.plano = String(b.plano || "").trim() || null;
   if (b.observacoes !== undefined) d.observacoes = String(b.observacoes || "").trim() || null;
   if (b.ativa !== undefined) d.ativa = !!b.ativa;
   if (b.inicio !== undefined) d.inicio = A.normalizarData(b.inicio) || null;
@@ -229,10 +305,23 @@ async function dadosAssinatura(req, existente) {
   const inicio = d.inicio !== undefined ? d.inicio : existente?.inicio;
   const fim = d.fim !== undefined ? d.fim : existente?.fim;
   if (inicio && fim && fim < inicio) throw new AG.ErroAgenda("A data de fim é anterior à de início.");
-  if (b.itens !== undefined || !existente) {
-    const r = await S.limparItens(nid(req), b.itens);
-    if (r.erro) throw new AG.ErroAgenda(r.erro);
-    d.itens = r.itens;
+  // Plano: obrigatório para novas assinaturas
+  if (b.planoId !== undefined || !existente) {
+    const plano = b.planoId ? await Plano.findOne({ where: { id: b.planoId, negocioId: nid(req) } }) : null;
+    if (!plano) throw new AG.ErroAgenda("Escolha o plano da assinatura.");
+    d.planoId = plano.id;
+  }
+  // Valor e vencimento próprios (opcionais; vazio = os do plano)
+  if (b.valor !== undefined) {
+    if (b.valor === null || String(b.valor).trim() === "") d.valor = null;
+    else if ((d.valor = dinheiroValido(b.valor)) === null) throw new AG.ErroAgenda("Valor da mensalidade inválido.");
+  }
+  if (b.diaVencimento !== undefined) {
+    if (b.diaVencimento === null || String(b.diaVencimento).trim() === "") d.diaVencimento = null;
+    else {
+      d.diaVencimento = Math.floor(Number(b.diaVencimento));
+      if (!(d.diaVencimento >= 1 && d.diaVencimento <= 31)) throw new AG.ErroAgenda("O dia de vencimento vai de 1 a 31.");
+    }
   }
   // Cliente: escolhido da lista, ou nome + telefone (cria se não existir)
   if (!existente || b.clienteId !== undefined || b.telefone !== undefined) {
@@ -257,17 +346,63 @@ async function dadosAssinatura(req, existente) {
 router.post("/assinaturas", recepcao, tratar(async (req, res) => {
   const d = await dadosAssinatura(req);
   const ass = await Assinatura.create({ ...d, negocioId: nid(req), inicio: d.inicio ?? A.hojeISO() });
-  res.status(201).json(await comSaldo(req, await Assinatura.findByPk(ass.id, comCliente)));
+  res.status(201).json(await comSaldo(req, await Assinatura.findByPk(ass.id, incluiAssinatura)));
 }));
 router.put("/assinaturas/:id", recepcao, tratar(async (req, res) => {
   const ass = await Assinatura.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
   if (!ass) return res.status(404).json({ error: "Assinatura não encontrada." });
   await ass.update(await dadosAssinatura(req, ass));
-  res.json(await comSaldo(req, await Assinatura.findByPk(ass.id, comCliente)));
+  res.json(await comSaldo(req, await Assinatura.findByPk(ass.id, incluiAssinatura)));
 }));
 router.delete("/assinaturas/:id", recepcao, tratar(async (req, res) => {
-  await Assinatura.destroy({ where: { id: req.params.id, negocioId: nid(req) } });
+  const ass = await Assinatura.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!ass) return res.status(404).json({ error: "Assinatura não encontrada." });
+  await Mensalidade.destroy({ where: { assinaturaId: ass.id } });
+  await ass.destroy();
   res.json({ ok: true });
+}));
+
+// Mensalidades: geradas sozinhas no mês consultado; "dar baixa" registra o pagamento
+const competenciaValida = (v) => (/^\d{4}-\d{2}$/.test(String(v || "")) ? String(v) : A.hojeISO().slice(0, 7));
+router.get("/mensalidades", recepcao, tratar(async (req, res) => {
+  const competencia = competenciaValida(req.query.mes);
+  const lista = await S.mensalidadesDoMes(nid(req), competencia);
+  res.json({ competencia, ...(await S.resumoCaixa(nid(req), competencia, lista)), mensalidades: lista });
+}));
+// Só os totais (para o Financeiro)
+router.get("/mensalidades/resumo", recepcao, tratar(async (req, res) => {
+  if (!req.negocio.usaAssinaturas) return res.json(null);
+  const competencia = competenciaValida(req.query.mes);
+  res.json({ competencia, ...(await S.resumoCaixa(nid(req), competencia, await S.mensalidadesDoMes(nid(req), competencia))) });
+}));
+
+const FORMAS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Transferência", "Outro"];
+async function darBaixa(req, m, b) {
+  const pagoEm = A.normalizarData(b.pagoEm) || A.hojeISO();
+  const valorPago = b.valorPago === undefined || b.valorPago === "" || b.valorPago === null ? Number(m.valor) : dinheiroValido(b.valorPago);
+  if (valorPago === null) throw new AG.ErroAgenda("Valor pago inválido.");
+  const formaPagamento = FORMAS.includes(b.formaPagamento) ? b.formaPagamento : null;
+  await m.update({ pagoEm, valorPago, formaPagamento, observacao: b.observacao ? String(b.observacao).slice(0, 200) : m.observacao });
+}
+router.post("/mensalidades/:id/baixa", recepcao, tratar(async (req, res) => {
+  const m = await Mensalidade.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!m) return res.status(404).json({ error: "Mensalidade não encontrada." });
+  await darBaixa(req, m, req.body || {});
+  res.json(m);
+}));
+// Baixa de várias de uma vez (ex.: todas do dia 5)
+router.post("/mensalidades/baixa-lote", recepcao, tratar(async (req, res) => {
+  const ids = (req.body?.ids || []).map(Number).filter(Boolean);
+  if (!ids.length) return res.status(400).json({ error: "Escolha as mensalidades." });
+  const lista = await Mensalidade.findAll({ where: { id: ids, negocioId: nid(req), pagoEm: null } });
+  for (const m of lista) await darBaixa(req, m, { pagoEm: req.body?.pagoEm, formaPagamento: req.body?.formaPagamento });
+  res.json({ ok: true, baixadas: lista.length });
+}));
+router.delete("/mensalidades/:id/baixa", recepcao, tratar(async (req, res) => {
+  const m = await Mensalidade.findOne({ where: { id: req.params.id, negocioId: nid(req) } });
+  if (!m) return res.status(404).json({ error: "Mensalidade não encontrada." });
+  await m.update({ pagoEm: null, valorPago: null, formaPagamento: null });
+  res.json(m);
 }));
 
 // ---------------------------- Agendamentos --------------------------
@@ -330,7 +465,7 @@ router.post("/agenda/orcamento", tratar(async (req, res) => {
     if (cliente) coberto = await S.aplicar(req.negocio, cliente.id, itens, data, req.body?.ignorarId);
   }
   const orc = await A.calcularOrcamento(req.negocio, coberto.itens, { ...(req.body || {}), duracaoTotal });
-  res.json({ ...orc, assinatura: coberto.assinatura ? { plano: coberto.assinatura.plano, cobertos: coberto.cobertos } : null });
+  res.json({ ...orc, assinatura: coberto.assinatura ? { plano: S.nomePlano(coberto.assinatura), cobertos: coberto.cobertos } : null });
 }));
 
 // GET /agenda/disponibilidade?data=&servicos=1,2&profissionalId=&ignorarId=

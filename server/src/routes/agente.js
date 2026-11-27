@@ -221,10 +221,10 @@ router.get("/minha-assinatura", tratar(async (req, res) => {
   res.json({
     ok: true,
     temAssinatura: true,
-    plano: ass.plano,
+    plano: S.nomePlano(ass),
     validaAte: ass.fim ? A.dataBR(ass.fim) : null,
     servicos: linhas,
-    texto: [`Assinatura${ass.plano ? ` ${ass.plano}` : ""} (${A.dataBR(S.primeiroDoMes(data)).slice(3)}):`, S.textoSaldo(linhas)].join("\n"),
+    texto: [`Assinatura${S.nomePlano(ass) ? ` ${S.nomePlano(ass)}` : ""} (${A.dataBR(S.primeiroDoMes(data)).slice(3)}):`, S.textoSaldo(linhas)].join("\n"),
     dica: "Serviços da assinatura dentro do saldo saem sem custo no agendamento. Quando o saldo do mês acaba, o serviço é cobrado normalmente.",
   });
 }));

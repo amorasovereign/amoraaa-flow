@@ -76,7 +76,7 @@ export default function Layout() {
     { to: "/", label: "Agenda", icone: "agenda", end: true, ver: !!negocioId },
     { to: "/agendamentos", label: "Agendamentos", icone: "lista", ver: !!negocioId },
     { to: "/financeiro", label: "Financeiro", icone: "dinheiro", ver: !!negocioId && podeAgendar },
-    { to: "/assinantes", label: "Assinantes", icone: "assinatura", ver: !!negocioId && podeAgendar && usaAssinaturas },
+    { to: "/assinantes", label: "Assinaturas", icone: "assinatura", ver: !!negocioId && podeAgendar && usaAssinaturas },
     { to: "/profissionais", label: "Profissionais", icone: "pessoas", ver: !!negocioId && podeGerir },
     { to: "/servicos", label: "Serviços", icone: "tesoura", ver: !!negocioId && podeGerir },
     { to: "/configuracoes", label: "Configurações", icone: "ajustes", ver: !!negocioId && podeGerir },

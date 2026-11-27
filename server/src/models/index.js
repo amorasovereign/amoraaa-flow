@@ -200,16 +200,36 @@ const Bloqueio = sequelize.define(
   { tableName: "bloqueios", timestamps: true }
 );
 
-// Assinatura de um cliente: quais serviços ele tem, ilimitados ou com
-// quantidade por mês (mês do calendário). Um cliente tem no máximo uma ativa.
-//   itens: [{ servicoId, ilimitado: true }] ou [{ servicoId, quantidade: 4 }]
+// Plano de assinatura (cadastro geral): o que inclui, quanto custa e quando vence.
+//   itens: [{ servicoId, ilimitado: true }] ou [{ servicoId, quantidade: 4 }] por mês
+const Plano = sequelize.define(
+  "Plano",
+  {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    negocioId: { type: DataTypes.INTEGER, allowNull: false },
+    nome: { type: DataTypes.STRING(80), allowNull: false },
+    descricao: { type: DataTypes.TEXT, allowNull: true },
+    valor: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 }, // mensalidade
+    diaVencimento: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 5 }, // 1 a 31 (meses curtos: último dia)
+    itens: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    ativo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  },
+  { tableName: "planos", timestamps: true }
+);
+
+// Assinatura de um cliente num plano. Um cliente tem no máximo uma ativa.
+// valor e diaVencimento vazios = os do plano. itens só existe em assinaturas
+// antigas, feitas antes dos planos (sem planoId).
 const Assinatura = sequelize.define(
   "Assinatura",
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     negocioId: { type: DataTypes.INTEGER, allowNull: false },
     clienteId: { type: DataTypes.INTEGER, allowNull: false },
-    plano: { type: DataTypes.STRING(80), allowNull: true }, // nome do plano, ex.: "Clube da barba"
+    planoId: { type: DataTypes.INTEGER, allowNull: true },
+    plano: { type: DataTypes.STRING(80), allowNull: true }, // nome livre (assinaturas antigas)
+    valor: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
+    diaVencimento: { type: DataTypes.INTEGER, allowNull: true },
     ativa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     inicio: { type: DataTypes.DATEONLY, allowNull: true },
     fim: { type: DataTypes.DATEONLY, allowNull: true }, // vazio = sem data para acabar
@@ -217,6 +237,29 @@ const Assinatura = sequelize.define(
     observacoes: { type: DataTypes.TEXT, allowNull: true },
   },
   { tableName: "assinaturas", timestamps: true, indexes: [{ fields: ["negocioId", "clienteId"] }] }
+);
+
+// Mensalidade de uma assinatura num mês (competência AAAA-MM). Criada sozinha
+// quando o mês é consultado; "dar baixa" = registrar o pagamento.
+const Mensalidade = sequelize.define(
+  "Mensalidade",
+  {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    negocioId: { type: DataTypes.INTEGER, allowNull: false },
+    assinaturaId: { type: DataTypes.INTEGER, allowNull: false },
+    competencia: { type: DataTypes.STRING(7), allowNull: false },
+    vencimento: { type: DataTypes.DATEONLY, allowNull: false },
+    valor: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+    pagoEm: { type: DataTypes.DATEONLY, allowNull: true },
+    valorPago: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
+    formaPagamento: { type: DataTypes.STRING(30), allowNull: true },
+    observacao: { type: DataTypes.STRING(200), allowNull: true },
+  },
+  {
+    tableName: "mensalidades",
+    timestamps: true,
+    indexes: [{ unique: true, fields: ["assinaturaId", "competencia"] }, { fields: ["negocioId", "competencia"] }],
+  }
 );
 
 Negocio.hasMany(Usuario, { foreignKey: "negocioId" });
@@ -242,6 +285,11 @@ Usuario.belongsTo(Profissional, { foreignKey: "profissionalId" });
 Negocio.hasMany(Assinatura, { foreignKey: "negocioId" });
 Cliente.hasMany(Assinatura, { foreignKey: "clienteId" });
 Assinatura.belongsTo(Cliente, { foreignKey: "clienteId" });
+Negocio.hasMany(Plano, { foreignKey: "negocioId" });
+Plano.hasMany(Assinatura, { foreignKey: "planoId" });
+Assinatura.belongsTo(Plano, { foreignKey: "planoId" });
+Assinatura.hasMany(Mensalidade, { foreignKey: "assinaturaId" });
+Mensalidade.belongsTo(Assinatura, { foreignKey: "assinaturaId" });
 
 module.exports = {
   sequelize,
@@ -254,5 +302,7 @@ module.exports = {
   Agendamento,
   Cupom,
   Bloqueio,
+  Plano,
   Assinatura,
+  Mensalidade,
 };

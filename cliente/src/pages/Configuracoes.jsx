@@ -130,7 +130,7 @@ export default function Configuracoes() {
               Este negócio tem clientes assinantes (planos mensais)
             </label>
             <p style={{ fontSize: 12, color: "#6E7482", margin: "6px 0 0" }}>
-              Ligado, aparece o menu Assinantes para cadastrar quem já assina e quais serviços tem: ilimitados ou uma quantidade por mês. Esses serviços saem sem custo no agendamento enquanto houver saldo no mês. Desligado, nada muda na agenda nem no WhatsApp.
+              Ligado, aparece o menu Assinaturas: cadastre os planos (o que incluem, valor e dia de vencimento), escolha quem assina cada um e dê baixa nas mensalidades. Os serviços do plano saem sem custo no agendamento enquanto houver saldo no mês. Desligado, nada muda na agenda nem no WhatsApp.
             </p>
           </div>
 

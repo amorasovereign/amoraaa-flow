@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../services/api";
 import * as s from "../styles";
 import { DIAS_CURTOS, MESES, dataBR, diaSemana, dinheiro, duracaoTexto, fimDoMes, hojeISO } from "../utils";
@@ -9,6 +10,7 @@ export default function Financeiro() {
   const [mes, setMes] = useState(hoje.slice(0, 7));
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState("");
+  const [assin, setAssin] = useState(null); // mensalidades do mês (null se o negócio não usa)
 
   useEffect(() => {
     setDados(null);
@@ -19,6 +21,7 @@ export default function Financeiro() {
         setErro("");
       })
       .catch(() => setErro("Não foi possível carregar o financeiro."));
+    api.get("/mensalidades/resumo", { params: { mes } }).then((r) => setAssin(r.data)).catch(() => setAssin(null));
   }, [mes]);
 
   const [ano, mesNum] = mes.split("-").map(Number);
@@ -57,6 +60,32 @@ export default function Financeiro() {
         <CardResumo titulo={`Semana · ${dados ? `${dataBR(dados.semana.de).slice(0, 5)} a ${dataBR(dados.semana.ate).slice(0, 5)}` : ""}`} p={dados?.semana} destaque="#B79CF5" />
         <CardResumo titulo={`Mês atual · ${MESES[Number(hoje.slice(5, 7)) - 1]}`} p={dados?.mes} />
       </div>
+
+      {assin && (
+        <div style={{ ...s.card, marginBottom: 16, borderTop: "4px solid #B79CF5" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+            <strong style={{ fontSize: 16 }}>Assinaturas · {MESES[mesNum - 1]} {ano}</strong>
+            <Link to="/assinantes?aba=mensalidades" style={{ ...s.linkBtn, textDecoration: "none" }}>Ver mensalidades →</Link>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <span style={s.chip("#0F2A1A", "#6FD69A")}>Recebido {dinheiro(assin.totais.recebido)}</span>
+            <span style={s.chip("#132A3A", "#7CC4F0")}>A receber {dinheiro(assin.totais.aReceber)}</span>
+            {assin.totais.atrasado > 0 && <span style={s.chip("#2E1212", "#F28B8B")}>Em atraso {dinheiro(assin.totais.atrasado)}</span>}
+          </div>
+          {assin.porDia.length > 0 && (
+            <div style={{ display: "flex", gap: "6px 16px", flexWrap: "wrap", marginTop: 12, fontSize: 13, color: "#9AA0AA" }}>
+              {assin.porDia.map((d) => (
+                <span key={d.data}>
+                  <strong style={{ color: "#D4D8DD" }}>{dataBR(d.data).slice(0, 5)}</strong>
+                  {d.recebido > 0 && <span style={{ color: "#6FD69A" }}> · entrou {dinheiro(d.recebido)}</span>}
+                  {d.aReceber > 0 && <span style={{ color: d.atrasado > 0 ? "#F28B8B" : "#7CC4F0" }}> · {d.atrasado > 0 ? "atrasado" : "a receber"} {dinheiro(d.aReceber)}</span>}
+                </span>
+              ))}
+            </div>
+          )}
+          <p style={{ fontSize: 12, color: "#6E7482", margin: "10px 0 0" }}>O que entrou conta na data do pagamento; o que falta, no vencimento. Os atendimentos acima não incluem as mensalidades.</p>
+        </div>
+      )}
 
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>

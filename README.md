@@ -67,13 +67,15 @@ O isolamento é feito no servidor: um usuário de um negócio nunca acessa dados
 
 ### Assinaturas (opcional, por negócio)
 
-Para negócios que vendem planos mensais (ex.: clube da barba). Começa **desligado**; quem não usa não vê nada diferente.
+Para negócios que vendem planos mensais (ex.: clube da barba). Começa **desligado**; quem não usa não vê nada diferente. Liga em **Configurações → Assinaturas** e aparece o menu **Assinaturas**, com três abas:
 
-- Liga em **Configurações → Assinaturas**. Aparece o menu **Assinantes** (gestor e recepção).
-- Cada assinante tem os serviços do plano: **ilimitados** ou com **quantidade por mês**. A contagem é por mês do calendário (zera todo dia 1º); vale início e fim opcionais e dá para desativar.
-- Ao agendar (pelo sistema ou pelo WhatsApp), os serviços cobertos e com saldo entram **sem custo** e marcados como assinatura. Acabou o saldo do mês, o serviço é cobrado normalmente. Cancelar devolve o saldo; falta conta como usado.
-- No cadastro do agendamento aparece o saldo do assinante e a opção de não usar a assinatura naquele atendimento.
-- A atendente do WhatsApp consulta o plano com a ferramenta `minha_assinatura` (rota `GET /api/agente/minha-assinatura`).
+- **Planos** (cadastro geral, gestor): nome, o que inclui (serviço **ilimitado** ou **X vezes por mês**), valor da mensalidade e dia de vencimento.
+- **Assinantes** (gestor e recepção): escolhe o contato e o plano. Valor e vencimento próprios são opcionais. Cada cartão mostra o uso do mês e a situação da mensalidade.
+- **Mensalidades**: geradas sozinhas para cada mês. Dá baixa uma a uma ou em todas do dia, com data e forma de pagamento; dá para desfazer.
+  - O **recebido** conta na **data do pagamento** (inclusive adiantado, de outro mês); o **a receber** fica no dia do vencimento. Ex.: 5 assinantes de R$ 50 vencendo dia 5, 3 pagaram dia 27 → dia 27 entrou R$ 150; dia 5 falta R$ 100.
+  - O **Financeiro** mostra o resumo das assinaturas do mês.
+
+No agendamento (sistema e WhatsApp), os serviços do plano com saldo no mês entram **sem custo**; acabou o saldo, cobra normal. Cancelar devolve o saldo; falta conta como usado. A atendente consulta o plano com `minha_assinatura` (`GET /api/agente/minha-assinatura`).
 
 ### Avisos no WhatsApp
 

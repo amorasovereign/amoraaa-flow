@@ -187,7 +187,7 @@ export default function AgendamentoModal({ agendamento, dataInicial, horaInicial
         {assinatura && (
           <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 12, background: "#0F2B24", border: "1px solid #1F5A4A" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <strong style={{ color: "#7CE0C4", fontSize: 14 }}>Assinante{assinatura.plano ? ` · ${assinatura.plano}` : ""}</strong>
+              <strong style={{ color: "#7CE0C4", fontSize: 14 }}>Assinante{assinatura.nomePlano ? ` · ${assinatura.nomePlano}` : ""}</strong>
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, cursor: "pointer" }}>
                 <input type="checkbox" checked={form.usarAssinatura} onChange={(e) => set("usarAssinatura", e.target.checked)} style={{ accentColor: s.OURO }} />
                 Usar a assinatura
